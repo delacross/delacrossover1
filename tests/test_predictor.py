@@ -179,26 +179,3 @@ def test_live_corner_surge_boosts_prob():
     r_corn = analyze_live_match(with_corners)
     assert r_corn.model_prob > r_base.model_prob
     assert any("Live Corner Surge" in r for r in r_corn.reasons)
-
-
-def test_ml_steam_lag_signal():
-    m = PreMatchInput(
-        match_id="ml-1",
-        league="Serie A",
-        home_team="Napoli",
-        away_team="Udinese",
-        kickoff_utc="18:00",
-        home_1h_xg=0.78,
-        home_1h_xga=0.38,
-        away_1h_xg=0.45,
-        away_1h_xga=0.58,
-        home_1h_goal_freq=0.74,
-        away_1h_goal_freq=0.68,
-        opening_odds=1.38,
-        current_odds=1.38,
-        fav_ml_open_odds=1.80,
-        fav_moneyline_odds=1.62,
-    )
-    res = analyze_pre_match(m)
-    assert res.market_signal == "ML_STEAM_LAG"
-    assert any("ML Steam Lag" in r for r in res.reasons)

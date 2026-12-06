@@ -293,7 +293,6 @@ class EspnPublicClient:
                 # Extract real DraftKings FT Over 2.5 & Moneyline odds if available
                 odds_list = comp.get("odds", [])
                 ft_open, ft_curr = 1.91, 1.91
-                fav_ml_open: Optional[float] = None
                 fav_ml: Optional[float] = None
                 if odds_list and isinstance(odds_list[0], dict):
                     total_obj = (odds_list[0].get("total") or {}).get("over") or {}
@@ -301,17 +300,16 @@ class EspnPublicClient:
                     ft_curr = american_to_decimal((total_obj.get("close") or {}).get("odds"), ft_open)
 
                     ml_obj = odds_list[0].get("moneyline") or {}
-                    home_close = american_to_decimal(((ml_obj.get("home") or {}).get("close") or {}).get("odds"), 0.0)
-                    away_close = american_to_decimal(((ml_obj.get("away") or {}).get("close") or {}).get("odds"), 0.0)
-                    home_open = american_to_decimal(((ml_obj.get("home") or {}).get("open") or {}).get("odds"), 0.0)
-                    away_open = american_to_decimal(((ml_obj.get("away") or {}).get("open") or {}).get("odds"), 0.0)
-
-                    if home_close > 1.01 and (away_close <= 1.01 or home_close <= away_close):
-                        fav_ml = home_close
-                        fav_ml_open = home_open if home_open > 1.01 else None
-                    elif away_close > 1.01:
-                        fav_ml = away_close
-                        fav_ml_open = away_open if away_open > 1.01 else None
+                    home_ml_str = ((ml_obj.get("home") or {}).get("close") or {}).get("odds")
+                    away_ml_str = ((ml_obj.get("away") or {}).get("close") or {}).get("odds")
+                    ml_vals = [
+                        american_to_decimal(s, 0.0)
+                        for s in (home_ml_str, away_ml_str)
+                        if s is not None
+                    ]
+                    valid_mls = [v for v in ml_vals if v > 1.01]
+                    if valid_mls:
+                        fav_ml = min(valid_mls)
 
                 # Derive implied 1H lambda from market FT Over 2.5 odds (lower O2.5 odds -> higher expected goals)
                 implied_ft_o25 = 1.0 / max(1.15, ft_curr)
@@ -338,7 +336,6 @@ class EspnPublicClient:
                             current_odds=est_1h_odds,
                             ft_over25_open_odds=ft_open,
                             ft_over25_curr_odds=ft_curr,
-                            fav_ml_open_odds=fav_ml_open,
                             fav_moneyline_odds=fav_ml,
                         )
                     )

@@ -55,16 +55,6 @@ def _evaluate_market_signals(data: PreMatchInput) -> Tuple[str, float, List[str]
         )
         return "STEAM_OVER", 0.015, reasons
 
-    # 4. Moneyline Steam Lag: Favorite ML shortened sharply while 1H O0.5 stayed flat
-    if data.fav_ml_open_odds is not None and data.fav_moneyline_odds is not None:
-        ml_drop = data.fav_ml_open_odds - data.fav_moneyline_odds
-        if ml_drop >= 0.12 and odds_drift >= -0.01:
-            reasons.append(
-                f"ML Steam Lag: Favorite ML shortened {data.fav_ml_open_odds:.2f} -> {data.fav_moneyline_odds:.2f} "
-                f"while 1H O0.5 stayed flat."
-            )
-            return "ML_STEAM_LAG", 0.015, reasons
-
     # 4. Sharp-book vs retail-book discrepancy
     if data.sharp_book_odds is not None and data.current_odds - data.sharp_book_odds >= 0.05:
         reasons.append(
