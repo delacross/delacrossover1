@@ -381,13 +381,33 @@ class EspnPublicClient:
                     away = next((c for c in competitors if c.get("homeAway") == "away"), None)
                     if not home or not away:
                         continue
+                    home_score = int(home.get("score", 0) or 0)
+                    away_score = int(away.get("score", 0) or 0)
+
+                    first_half_goals = []
+                    for d in comps[0].get("details", []):
+                        if d.get("scoringPlay"):
+                            clk = d.get("clock", {})
+                            disp = clk.get("displayValue", "")
+                            val = float(clk.get("value", 0.0) or 0.0)
+                            if self.is_first_half_clock(disp, val):
+                                first_half_goals.append(disp or f"{int(val // 60)}'")
+
+                    if first_half_goals:
+                        alert = f"✅ 1H WON ({', '.join(first_half_goals)})"
+                    elif home_score + away_score == 0:
+                        alert = "❌ 1H LOST (0-0 — 2H Goal Watch)"
+                    else:
+                        alert = "❌ 1H LOST (0-0 at HT)"
+
                     others.append(
                         {
                             "League": league_name,
                             "Match": f"{home.get('team', {}).get('displayName', 'Home')} vs {away.get('team', {}).get('displayName', 'Away')}",
                             "Clock": status.get("displayClock", "2H"),
-                            "Score": f"{home.get('score', 0)}-{away.get('score', 0)}",
+                            "Score": f"{home_score}-{away_score}",
                             "Status": status.get("type", {}).get("shortDetail", "2nd Half"),
+                            "Alert": alert,
                         }
                     )
         return others
