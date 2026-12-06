@@ -55,6 +55,16 @@ def _evaluate_market_signals(data: PreMatchInput) -> Tuple[str, float, List[str]
         )
         return "STEAM_OVER", 0.015, reasons
 
+    # 4. Moneyline Steam Lag: Favorite ML shortened sharply while 1H O0.5 stayed flat
+    if data.fav_ml_open_odds is not None and data.fav_moneyline_odds is not None:
+        ml_drop = data.fav_ml_open_odds - data.fav_moneyline_odds
+        if ml_drop >= 0.12 and odds_drift >= -0.01:
+            reasons.append(
+                f"ML Steam Lag: Favorite ML shortened {data.fav_ml_open_odds:.2f} -> {data.fav_moneyline_odds:.2f} "
+                f"while 1H O0.5 stayed flat."
+            )
+            return "ML_STEAM_LAG", 0.015, reasons
+
     # 4. Sharp-book vs retail-book discrepancy
     if data.sharp_book_odds is not None and data.current_odds - data.sharp_book_odds >= 0.05:
         reasons.append(
@@ -98,6 +108,14 @@ def analyze_pre_match(data: PreMatchInput) -> PredictionResult:
         reasons.append(f"Lineup Downgrade applied ({data.lineup_impact*100:+.0f}%).")
     elif data.motivation_factor >= 1.05:
         reasons.append(f"High Motivation / Must-win factor ({data.motivation_factor:.2f}x).")
+
+    if data.fav_moneyline_odds is not None:
+        if data.fav_moneyline_odds <= 1.48:
+            base_prob += 0.025
+            reasons.append(f"Heavy Favorite Mismatch (ML {data.fav_moneyline_odds:.2f}): strong early-press expectation (+2.5%).")
+        elif data.fav_moneyline_odds <= 1.65:
+            base_prob += 0.012
+            reasons.append(f"Clear Favorite (ML {data.fav_moneyline_odds:.2f}): above-average 1H attacking edge (+1.2%).")
 
     signal, mkt_adj, mkt_reasons = _evaluate_market_signals(data)
     reasons.extend(mkt_reasons)
@@ -182,6 +200,11 @@ def analyze_live_match(data: LiveMatchInput) -> PredictionResult:
         reasons.append(f"Dead Half Warning: 0 SOT and only {total_shots} shots after {minute}'.")
     else:
         reasons.append(f"Moderate Tempo: {total_sot} SOT, {total_shots} shots at {minute}'.")
+
+    projected_corners = total_corners * pace_scale
+    if total_corners >= 4 and projected_corners >= 9.0:
+        pressure_mult *= 1.12
+        reasons.append(f"Live Corner Surge: {total_corners} corners in {minute}' (sustained box pressure, +12%).")
 
     if data.red_card_home or data.red_card_away:
         pressure_mult *= 1.15

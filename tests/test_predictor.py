@@ -128,3 +128,77 @@ def test_auto_settle_pending(tmp_path):
     assert summ["settled"] == 2
     assert summ["win_rate"] == 50.0
     assert summ["net_units"] == -0.2  # +0.80 - 1.00 = -0.20
+
+
+def test_heavy_favorite_mismatch_boosts_prob():
+    base = PreMatchInput(
+        match_id="fav-1",
+        league="Bundesliga",
+        home_team="Bayern",
+        away_team="Bochum",
+        kickoff_utc="14:30",
+        home_1h_xg=0.80,
+        home_1h_xga=0.40,
+        away_1h_xg=0.45,
+        away_1h_xga=0.60,
+        home_1h_goal_freq=0.75,
+        away_1h_goal_freq=0.70,
+        fav_moneyline_odds=None,
+    )
+    with_fav = PreMatchInput(
+        **{**base.__dict__, "fav_moneyline_odds": 1.32},
+    )
+    r_base = analyze_pre_match(base)
+    r_fav = analyze_pre_match(with_fav)
+    assert r_fav.model_prob > r_base.model_prob
+    assert any("Heavy Favorite Mismatch" in r for r in r_fav.reasons)
+
+
+def test_live_corner_surge_boosts_prob():
+    base_live = LiveMatchInput(
+        match_id="c1",
+        league="Premier League",
+        home_team="Liverpool",
+        away_team="Brentford",
+        minute=20,
+        home_goals=0,
+        away_goals=0,
+        pre_match_1h_lambda=1.35,
+        home_shots_on_target=1,
+        away_shots_on_target=0,
+        home_total_shots=4,
+        away_total_shots=1,
+        home_corners=1,
+        away_corners=0,
+        live_1h_over05_odds=1.90,
+    )
+    with_corners = LiveMatchInput(
+        **{**base_live.__dict__, "home_corners": 5, "away_corners": 1},
+    )
+    r_base = analyze_live_match(base_live)
+    r_corn = analyze_live_match(with_corners)
+    assert r_corn.model_prob > r_base.model_prob
+    assert any("Live Corner Surge" in r for r in r_corn.reasons)
+
+
+def test_ml_steam_lag_signal():
+    m = PreMatchInput(
+        match_id="ml-1",
+        league="Serie A",
+        home_team="Napoli",
+        away_team="Udinese",
+        kickoff_utc="18:00",
+        home_1h_xg=0.78,
+        home_1h_xga=0.38,
+        away_1h_xg=0.45,
+        away_1h_xga=0.58,
+        home_1h_goal_freq=0.74,
+        away_1h_goal_freq=0.68,
+        opening_odds=1.38,
+        current_odds=1.38,
+        fav_ml_open_odds=1.80,
+        fav_moneyline_odds=1.62,
+    )
+    res = analyze_pre_match(m)
+    assert res.market_signal == "ML_STEAM_LAG"
+    assert any("ML Steam Lag" in r for r in res.reasons)

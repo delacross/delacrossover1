@@ -290,13 +290,28 @@ class EspnPublicClient:
                 clock_sec = float(status.get("clock", 0.0) or 0.0)
                 minute = max(1, int(round(clock_sec / 60.0))) if clock_sec > 0 else 1
 
-                # Extract real DraftKings FT Over 2.5 open/current odds if available
+                # Extract real DraftKings FT Over 2.5 & Moneyline odds if available
                 odds_list = comp.get("odds", [])
                 ft_open, ft_curr = 1.91, 1.91
+                fav_ml_open: Optional[float] = None
+                fav_ml: Optional[float] = None
                 if odds_list and isinstance(odds_list[0], dict):
                     total_obj = (odds_list[0].get("total") or {}).get("over") or {}
                     ft_open = american_to_decimal((total_obj.get("open") or {}).get("odds"), 1.91)
                     ft_curr = american_to_decimal((total_obj.get("close") or {}).get("odds"), ft_open)
+
+                    ml_obj = odds_list[0].get("moneyline") or {}
+                    home_close = american_to_decimal(((ml_obj.get("home") or {}).get("close") or {}).get("odds"), 0.0)
+                    away_close = american_to_decimal(((ml_obj.get("away") or {}).get("close") or {}).get("odds"), 0.0)
+                    home_open = american_to_decimal(((ml_obj.get("home") or {}).get("open") or {}).get("odds"), 0.0)
+                    away_open = american_to_decimal(((ml_obj.get("away") or {}).get("open") or {}).get("odds"), 0.0)
+
+                    if home_close > 1.01 and (away_close <= 1.01 or home_close <= away_close):
+                        fav_ml = home_close
+                        fav_ml_open = home_open if home_open > 1.01 else None
+                    elif away_close > 1.01:
+                        fav_ml = away_close
+                        fav_ml_open = away_open if away_open > 1.01 else None
 
                 # Derive implied 1H lambda from market FT Over 2.5 odds (lower O2.5 odds -> higher expected goals)
                 implied_ft_o25 = 1.0 / max(1.15, ft_curr)
@@ -323,6 +338,8 @@ class EspnPublicClient:
                             current_odds=est_1h_odds,
                             ft_over25_open_odds=ft_open,
                             ft_over25_curr_odds=ft_curr,
+                            fav_ml_open_odds=fav_ml_open,
+                            fav_moneyline_odds=fav_ml,
                         )
                     )
                 elif state == "in" and period == 1 and status_name != "STATUS_HALFTIME" and minute <= 48:

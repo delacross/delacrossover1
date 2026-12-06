@@ -33,6 +33,8 @@ class PreMatchInput:
     sharp_book_odds: Optional[float] = None
     ft_over25_open_odds: float = 1.85
     ft_over25_curr_odds: float = 1.85
+    fav_ml_open_odds: Optional[float] = None  # Opening decimal ML odds of the favorite
+    fav_moneyline_odds: Optional[float] = None  # Closing/current decimal ML odds of the favorite
     public_ticket_pct: float = 65.0     # % of public bets on 1H O0.5
     public_money_pct: float = 65.0      # % of total money/handle on 1H O0.5
 
